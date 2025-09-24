@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Stroke Rehab Prototype</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f9fafb; margin:0; padding:0; }
+    header { background:#4f46e5; color:white; padding:1rem; text-align:center; }
+    .container { background:white; margin:1rem auto; padding:1rem; border-radius:12px; max-width:800px; box-shadow:0 2px 6px rgba(0,0,0,0.1); }
+    h2 { color:#4f46e5; }
+    .controls button { margin:5px; padding:10px 16px; border:none; border-radius:8px; cursor:pointer; background:#4f46e5; color:white; font-size:0.9rem; }
+    .controls button.small { font-size:0.8rem; padding:8px 12px; }
+    .controls button:hover { background:#4338ca; }
+    .affirmation { margin-top:10px; font-weight:bold; }
+    .level-badge { background:#e0e7ff; color:#3730a3; padding:2px 8px; border-radius:8px; font-size:0.8rem; }
+    canvas { background:#eef2ff; border:1px solid #c7d2fe; margin-top:1rem; display:block; }
+    .quiz-q { margin:10px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Neurorehabilitation Prototype</h1>
+    <p>Stroke Patient-Friendly Therapy & Games</p>
+  </header>
+
+  <!-- SPEECH -->
+  <div id="speech" class="container">
+    <h2>Speech Practice <span class="level-badge" id="speech-level">Level 1</span></h2>
+    <p>Level 1: simple syllables (baba, ma). Level 2: basic needs words (pani, khana, help, sleep).</p>
+    <div class="controls">
+      <button class="small" onclick="startSpeech(1)">Start Level 1 (baba, ma)</button>
+      <button class="small" onclick="startSpeech(2)">Start Level 2 (basic needs words)</button>
+    </div>
+    <p id="speech-result" style="font-weight:700"></p>
+    <p id="speech-affirmation" class="affirmation" aria-live="polite"></p>
+  </div>
+
+  <!-- MUSIC -->
+  <div id="music" class="container">
+    <h2>Music Therapy <span id="music-level" class="level-badge">Healing</span></h2>
+    <p>Level 1: OM chant. Level 2: rain sound or mild relaxing music.</p>
+    <div class="controls">
+      <button class="small" onclick="playOm()">▶ Level 1: OM Chant</button>
+      <button class="small" onclick="playRain()">▶ Level 2: Rain / Mild Music</button>
+      <button class="small" onclick="stopMusic()">⏹ Stop</button>
+    </div>
+    <p id="music-status" class="affirmation" aria-live="polite"></p>
+  </div>
+
+  <!-- MOTOR GAME -->
+  <div id="motor" class="container">
+    <h2>Motor Skills Game <span class="level-badge" id="motor-level">Level 1</span></h2>
+    <p>Level 1: Simple click target game. Level 2: Moving ball catch game.</p>
+    <div class="controls">
+      <button class="small" onclick="startMotor(1)">Start Level 1 (Click Target)</button>
+      <button class="small" onclick="startMotor(2)">Start Level 2 (Catch Moving Ball)</button>
+    </div>
+    <canvas id="motorCanvas" width="400" height="300"></canvas>
+    <p id="motor-status" class="affirmation"></p>
+  </div>
+
+  <!-- QUIZ -->
+  <div id="quiz" class="container">
+    <h2>Quiz</h2>
+    <p>Answer simple questions to boost memory & confidence.</p>
+    <div id="quiz-area"></div>
+    <div class="controls">
+      <button onclick="startQuiz()">Start Quiz</button>
+    </div>
+    <p id="quiz-feedback" class="affirmation"></p>
+  </div>
+
+<script>
+/* Random affirmations */
+function randomAffirm(type){
+  const success = ["✅ Great job!", "👏 Excellent!", "🌟 You did it!", "👍 Keep going!"];
+  const fail = ["❌ Try again!", "🔁 Let's practice!", "🙂 Almost there!"];
+  if(type==="success") return success[Math.floor(Math.random()*success.length)];
+  else return fail[Math.floor(Math.random()*fail.length)];
+}
+
+/* -----------------------
+   SPEECH (levels with multiple words)
+   ----------------------- */
+let speechRec = null;
+let speechWords = [];
+let speechIndex = 0;
+
+function startSpeech(level=1){
+  const levelWords = {
+    1: ["baba", "ma"],
+    2: ["pani", "khana", "help", "sleep"]
+  };
+  speechWords = levelWords[level];
+  speechIndex = 0;
+  document.getElementById('speech-level').textContent = "Level " + level;
+  nextSpeechWord();
+}
+
+function nextSpeechWord(){
+  if(speechIndex >= speechWords.length){
+    document.getElementById('speech-result').textContent = "🏁 All words done!";
+    document.getElementById('speech-affirmation').textContent = randomAffirm('success');
+    return;
+  }
+  const target = speechWords[speechIndex];
+  document.getElementById('speech-result').textContent = 'Say: "' + target + '"';
+  document.getElementById('speech-affirmation').textContent = '';
+
+  if(speechRec){ try{ speechRec.stop(); }catch(e){} }
+
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!Speech){
+    document.getElementById('speech-result').textContent = "Speech recognition not supported.";
+    return;
+  }
+  speechRec = new Speech();
+  speechRec.lang = 'en-IN';
+  speechRec.interimResults = false;
+  speechRec.maxAlternatives = 1;
+
+  speechRec.onresult = (e)=>{
+    const text = e.results[0][0].transcript.toLowerCase();
+    if(text.includes(speechWords[speechIndex])){
+      document.getElementById('speech-affirmation').textContent = randomAffirm('success');
+    } else {
+      document.getElementById('speech-affirmation').textContent = randomAffirm('fail');
+    }
+    speechIndex++;
+    setTimeout(()=> nextSpeechWord(), 1500);
+  };
+  speechRec.start();
+}
+
+/* -----------------------
+   MUSIC (OM & Rain/Mild Music)
+   ----------------------- */
+let omAudio = null;
+let rainAudio = null;
+
+function ensureMusic(){
+  if(!omAudio){
+    omAudio = new Audio("https://www.mfiles.co.uk/mp3-downloads/om-chant.mp3");
+    omAudio.loop = true;
+  }
+  if(!rainAudio){
+    rainAudio = new Audio("https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3");
+    rainAudio.loop = true;
+  }
+}
+
+function playOm(){
+  stopMusic();
+  ensureMusic();
+  omAudio.play();
+  document.getElementById('music-status').textContent = "🕉️ Playing OM chant";
+}
+
+function playRain(){
+  stopMusic();
+  ensureMusic();
+  rainAudio.play();
+  document.getElementById('music-status').textContent = "🌧️ Playing rain / mild relaxing music";
+}
+
+function stopMusic(){
+  if(omAudio){ omAudio.pause(); omAudio.currentTime = 0; }
+  if(rainAudio){ rainAudio.pause(); rainAudio.currentTime = 0; }
+  document.getElementById('music-status').textContent = "Music stopped.";
+}
+
+/* -----------------------
+   MOTOR GAME (2 levels)
+   ----------------------- */
+let motorCtx = document.getElementById("motorCanvas").getContext("2d");
+let motorLevel = 1;
+let motorActive = false;
+let ballX=0, ballY=0, ballDX=2, ballDY=2, ballSize=20;
+
+function startMotor(level=1){
+  motorLevel = level;
+  document.getElementById('motor-level').textContent = "Level " + level;
+  motorCtx.clearRect(0,0,400,300);
+  motorActive = true;
+  if(level===1){ drawTarget(); }
+  else { startBall(); }
+}
+
+function drawTarget(){
+  motorCtx.clearRect(0,0,400,300);
+  const x = Math.random()*350, y = Math.random()*250;
+  motorCtx.fillStyle="red";
+  motorCtx.beginPath();
+  motorCtx.arc(x,y,20,0,Math.PI*2);
+  motorCtx.fill();
+  document.getElementById('motor-status').textContent="Click the red circle!";
+  document.getElementById("motorCanvas").onclick=(e)=>{
+    const rect = motorCtx.canvas.getBoundingClientRect();
+    const cx = e.clientX-rect.left, cy=e.clientY-rect.top;
+    if(Math.hypot(cx-x,cy-y)<=20){
+      document.getElementById('motor-status').textContent=randomAffirm("success");
+      drawTarget();
+    } else {
+      document.getElementById('motor-status').textContent=randomAffirm("fail");
+    }
+  };
+}
+
+function startBall(){
+  ballX=200; ballY=150; ballDX=3; ballDY=2;
+  document.getElementById('motor-status').textContent="Move mouse near the ball to catch!";
+  motorCtx.canvas.onmousemove=(e)=>{
+    const rect = motorCtx.canvas.getBoundingClientRect();
+    const cx = e.clientX-rect.left, cy=e.clientY-rect.top;
+    if(Math.hypot(cx-ballX,cy-ballY)<=30){
+      document.getElementById('motor-status').textContent=randomAffirm("success");
+    }
+  };
+  requestAnimationFrame(moveBall);
+}
+
+function moveBall(){
+  if(!motorActive || motorLevel!==2) return;
+  motorCtx.clearRect(0,0,400,300);
+  motorCtx.fillStyle="blue";
+  motorCtx.beginPath();
+  motorCtx.arc(ballX,ballY,ballSize,0,Math.PI*2);
+  motorCtx.fill();
+  ballX+=ballDX; ballY+=ballDY;
+  if(ballX<ballSize||ballX>400-ballSize) ballDX*=-1;
+  if(ballY<ballSize||ballY>300-ballSize) ballDY*=-1;
+  requestAnimationFrame(moveBall);
+}
+
+/* -----------------------
+   QUIZ
+   ----------------------- */
+let quizData = [
+  {q:"What is the color of the sky?", options:["Blue","Green","Red"], answer:"Blue"},
+  {q:"Which is used for drinking?", options:["Water","Sand","Stone"], answer:"Water"},
+  {q:"Which sound is used in Level 1 music?", options:["Om","Rain","Drums"], answer:"Om"}
+];
+
+function startQuiz(){
+  let area=document.getElementById("quiz-area");
+  area.innerHTML="";
+  quizData.forEach((item,i)=>{
+    let div=document.createElement("div");
+    div.className="quiz-q";
+    div.innerHTML=`<p>${i+1}. ${item.q}</p>`+
+    item.options.map(o=>`<label><input type='radio' name='q${i}' value='${o}'> ${o}</label>`).join("<br>");
+    area.appendChild(div);
+  });
+  let btn=document.createElement("button");
+  btn.textContent="Submit";
+  btn.onclick=submitQuiz;
+  area.appendChild(btn);
+}
+
+function submitQuiz(){
+  let score=0;
+  quizData.forEach((item,i)=>{
+    let sel=document.querySelector(`input[name=q${i}]:checked`);
+    if(sel && sel.value===item.answer) score++;
+  });
+  document.getElementById("quiz-feedback").textContent=`Score: ${score}/${quizData.length}`;
+}
+</script>
+</body>
+</html>
